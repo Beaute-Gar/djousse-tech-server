@@ -451,6 +451,22 @@ async function handle(type, payload) {
   if (type === 'groupblacklist') {
     return blacklistAction(payload || {});
   }
+  if (type === 'modules') {
+    try {
+      const handler = engineModule('src/handlers/command-handler');
+      const cmds = [];
+      if (handler && handler.commands) {
+        for (const [name, cmd] of handler.commands.entries()) {
+          cmds.push({ name, category: cmd.category || 'Autres', description: cmd.description || '' });
+        }
+      }
+      const categories = {};
+      cmds.forEach(c => { categories[c.category] = (categories[c.category]||0)+1; });
+      return { modules: cmds, categories: Object.keys(categories).map(k=>({name:k,count:categories[k]})), commandsTotal: cmds.length };
+    } catch (e) {
+      return { modules: [], categories: [], commandsTotal: 0, error: e.message };
+    }
+  }
   throw new Error(`Action inconnue : ${type}`);
 }
 
