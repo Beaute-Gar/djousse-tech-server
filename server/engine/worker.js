@@ -103,26 +103,25 @@ function diskSessions() {
 }
 
 async function waitForSocket(number) {
-  const sockets = globalThis.__DJOUSSE_ACTIVE_SOCKETS__ || new Map();
-  const deadline = Date.now() + 30000;
+  const deadline = Date.now() + 20000;
   while (Date.now() < deadline) {
+    const sockets = globalThis.__DJOUSSE_ACTIVE_SOCKETS__ || new Map();
     const sock = sockets.get(number);
-    if (sock && sock.ws && (sock.ws.readyState === 0 || sock.ws.readyState === 1)) return sock;
+    if (sock && sock.ws && sock.ws.readyState === 1) return sock;
     await new Promise((resolve) => setTimeout(resolve, 400));
   }
-  return sockets.get(number) || null;
+  return null;
 }
 
 async function pair(number) {
-  const sockets = globalThis.__DJOUSSE_ACTIVE_SOCKETS__ || new Map();
-  const deadline = Date.now() + 20000;
+  const deadline = Date.now() + 30000;
   while (typeof globalThis.__DJOUSSE_START_SESSION__ !== 'function' && Date.now() < deadline) {
     await new Promise((resolve) => setTimeout(resolve, 300));
   }
   const start = globalThis.__DJOUSSE_START_SESSION__;
   if (typeof start !== 'function') throw new Error('Moteur non initialisé.');
 
-  let sock = sockets.get(number);
+  let sock = (globalThis.__DJOUSSE_ACTIVE_SOCKETS__ || new Map()).get(number);
   const registered = Boolean(
     sock && sock.authState && sock.authState.creds && sock.authState.creds.registered
   );
@@ -133,11 +132,35 @@ async function pair(number) {
   }
 
   if (!sock) sock = await start(number);
-  sock = sock || (await waitForSocket(number));
-  if (!sock) throw new Error('Session indisponible.');
 
-  const code = await sock.requestPairingCode(number);
-  return { code: String(code), number };
+  let lastErr = null;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const current = (globalThis.__DJOUSSE_ACTIVE_SOCKETS__ || new Map()).get(number) || sock || null;
+    const openSock = (current && current.ws && current.ws.readyState === 1)
+      ? current
+      : await waitForSocket(number);
+    const target = openSock || (globalThis.__DJOUSSE_ACTIVE_SOCKETS__ || new Map()).get(number) || null;
+    if (!target) {
+      lastErr = new Error('Session indisponible (socket non connecté).');
+      await new Promise((r) => setTimeout(r, 1200));
+      continue;
+    }
+    // petit délai pour laisser le handshake Baileys se stabiliser
+    if (attempt > 0) await new Promise((r) => setTimeout(r, 800));
+    try {
+      const code = await target.requestPairingCode(number);
+      return { code: String(code), number };
+    } catch (e) {
+      lastErr = e;
+      const msg = String((e && e.message) || e || '');
+      const transient = /connection closed|not connected|timed out|socket|restart required|stream errored|connection failure|connection terminated/i.test(msg);
+      if (!transient || attempt === 2) break;
+      await new Promise((r) => setTimeout(r, 2000 * (attempt + 1)));
+    }
+  }
+  const err = lastErr || new Error('Échec de la demande de code d’appairage.');
+  err.status = err.status || 503;
+  throw err;
 }
 
 async function disconnect(number) {
