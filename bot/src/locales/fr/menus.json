@@ -1,0 +1,23 @@
+{
+  "menu_title": "MENU DU BOT",
+  "menu_name": "Nom",
+  "menu_prefix": "Préfixe",
+  "menu_total_cmds": "{{count}} commandes",
+  "menu_mode": "Mode",
+  "mode_private": "Privé",
+  "mode_public": "Public",
+  "menu_uptime": "Actif depuis",
+  "menu_user": "Vous",
+  "cat_general": "📋 GÉNÉRAL",
+  "cat_groupe": "👥 GROUPE",
+  "cat_protection": "🛡️ PROTECTION",
+  "cat_sticker-media": "🎨 STICKER & MÉDIA",
+  "cat_outils": "🛠️ OUTILS",
+  "cat_ia": "🤖 INTELLIGENCE IA",
+  "cat_fun": "🎉 DIVERTISSEMENT",
+  "cat_recherche": "🔎 RECHERCHE",
+  "cat_owner": "👑 OWNER",
+  "cat_divers": "📦 DIVERS",
+  "cat_telechargement": "📥 TÉLÉCHARGEMENT",
+  "cat_jeux": "🎮 JEUX"
+}

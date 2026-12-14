@@ -1,0 +1,14 @@
+{
+  "name": "djousse-pronostic-engine",
+  "version": "1.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Football-only data-driven pronostic engine for DJOUSSE-TECH-MD",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "check": "node --check index.js && node --check src/config.js && node --check src/engine.js && node --check src/utils.js && node --check src/formatter.js && node --check src/selection.js && node --check src/providers/apiFootball.js && node --check src/providers/espn.js && node --check src/providers/footballData.js && node --check src/providers/oddsApi.js && node --check src/analysis/poisson.js && node --check src/analysis/predictor.js && node --check src/analysis/league.js && node --check src/analysis/odds.js",
+    "test": "node --test tests/*.test.js"
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "setting_enabled": "✅ {{name}} enabled.",
+  "setting_disabled": "✅ {{name}} disabled.",
+  "mode_self": "ℹ️ Self mode enabled: the bot only responds to its owner.",
+  "mode_public": "ℹ️ Public mode enabled: the bot responds in authorized groups.",
+  "numbers_count": "ℹ️ Saved numbers: {{count}}",
+  "numbers_cleared": "✅ Number database cleared.",
+  "numbers_private_sent": "✅ File sent privately. {{added}} new number(s) saved.",
+  "numbers_dm_saved": "✅ {{count}} number(s) saved from this conversation. New: {{added}} | Total in database: {{total}}",
+  "numbers_file_title": "CONTACT LIST: {{group}}",
+  "numbers_extracted": "Numbers extracted: {{count}}",
+  "numbers_new": "New in the database: {{count}}",
+  "numbers_total": "Total in the database: {{count}}",
+  "numbers_ignored": "Skipped (hidden number): {{count}}",
+  "numbers_caption": "{{count}} numbers extracted ({{added}} new).\nTotal in database: {{total}}.",
+  "autovv_on": "Automatic view-once forwarding: ENABLED in this conversation.",
+  "autovv_off": "Automatic view-once forwarding: DISABLED in this conversation.",
+  "autovv_current_on": "Automatic view-once forwarding: ENABLED",
+  "autovv_current_off": "Automatic view-once forwarding: DISABLED",
+  "autovv_usage": "Usage: .autovv on|off"
+}

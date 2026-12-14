@@ -1,0 +1,8 @@
+{
+  "loading": "⏳ Working on it…",
+  "no_data": "ℹ️ No data is available right now.",
+  "info_title": "INFO",
+  "success_title": "SUCCESS",
+  "error_title": "ERROR",
+  "warning_title": "WARNING"
+}

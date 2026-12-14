@@ -1,0 +1,21 @@
+{
+  "setting_enabled": "✅ {{name}} activé.",
+  "setting_disabled": "✅ {{name}} désactivé.",
+  "mode_self": "ℹ️ Mode Self activé : le bot ne répond qu’à son propriétaire.",
+  "mode_public": "ℹ️ Mode Public activé : le bot répond dans les groupes autorisés.",
+  "numbers_count": "ℹ️ Numéros mémorisés : {{count}}",
+  "numbers_cleared": "✅ Base de numéros vidée.",
+  "numbers_private_sent": "✅ Fichier envoyé en privé. {{added}} numéro(s) mémorisé(s).",
+  "numbers_dm_saved": "✅ {{count}} numéro(s) mémorisé(s) depuis cette discussion. Nouveaux : {{added}} | Total en base : {{total}}",
+  "numbers_file_title": "LISTE DES CONTACTS : {{group}}",
+  "numbers_extracted": "Numéros extraits : {{count}}",
+  "numbers_new": "Nouveaux dans la base : {{count}}",
+  "numbers_total": "Total dans la base : {{count}}",
+  "numbers_ignored": "Ignorés (numéro masqué) : {{count}}",
+  "numbers_caption": "{{count}} numéros extraits ({{added}} nouveaux).\nBase totale : {{total}}.",
+  "autovv_on": "Renvoi automatique des vues uniques : ACTIVÉ dans cette discussion.",
+  "autovv_off": "Renvoi automatique des vues uniques : COUPÉ dans cette discussion.",
+  "autovv_current_on": "Renvoi automatique des vues uniques : ACTIVÉ",
+  "autovv_current_off": "Renvoi automatique des vues uniques : COUPÉ",
+  "autovv_usage": "Usage : .autovv on|off"
+}

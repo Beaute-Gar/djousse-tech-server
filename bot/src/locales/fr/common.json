@@ -1,0 +1,8 @@
+{
+  "loading": "⏳ Traitement en cours…",
+  "no_data": "ℹ️ Aucune donnée disponible pour le moment.",
+  "info_title": "INFO",
+  "success_title": "SUCCÈS",
+  "error_title": "ERREUR",
+  "warning_title": "ATTENTION"
+}
