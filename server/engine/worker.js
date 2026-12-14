@@ -120,7 +120,6 @@ async function pair(number) {
     await new Promise((resolve) => setTimeout(resolve, 300));
   }
   const start = globalThis.__DJOUSSE_START_SESSION__;
-  const stop = globalThis.__DJOUSSE_STOP_SESSION__;
   if (typeof start !== 'function') throw new Error('Moteur non initialisé.');
 
   let sock = sockets.get(number);
@@ -133,32 +132,12 @@ async function pair(number) {
     throw error;
   }
 
-  async function startFresh() {
-    try { if (typeof stop === 'function') await Promise.resolve(stop(number)); } catch {}
-    await new Promise((resolve) => setTimeout(resolve, 800));
-    const fresh = await start(number);
-    return fresh || (await waitForSocket(number));
-  }
-
   if (!sock) sock = await start(number);
   sock = sock || (await waitForSocket(number));
-  if (!sock) sock = await startFresh();
   if (!sock) throw new Error('Session indisponible.');
 
-  try {
-    const code = await sock.requestPairingCode(number);
-    return { code: String(code), number };
-  } catch (err) {
-    // session fantôme/restaurée en mauvais état -> repartir proprement
-    const msg = String(err && err.message || err || '').toLowerCase();
-    if (msg.includes('bad-request') || msg.includes('connection') || msg.includes('closed') || msg.includes('not connected')) {
-      sock = await startFresh();
-      if (!sock) throw err;
-      const code = await sock.requestPairingCode(number);
-      return { code: String(code), number };
-    }
-    throw err;
-  }
+  const code = await sock.requestPairingCode(number);
+  return { code: String(code), number };
 }
 
 async function disconnect(number) {
