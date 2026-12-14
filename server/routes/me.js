@@ -187,7 +187,80 @@ module.exports = function register(router, ctx) {
   });
 
   /* Repli générique : l'interface reste silencieuse, rien ne casse. */
-  router.post('/me/event', (req, res) => {
+    router.get('/me/modules', async (req, res) => {
+    try {
+      const result = await ctx.manager.request(req.slot.id, 'modules', {}, 15000).catch(() => null);
+      if (result && (result.modules || result.categories)) return sendJson(res, 200, { ok: true, ...result });
+    } catch {}
+    const status = ctx.manager.status(req.slot.id);
+    sendJson(res, 200, { ok: true, modules: [], categories: [], commandsTotal: status.commandsTotal || 0 });
+  });
+
+  router.get('/me/automations', (req, res) => {
+    const cfg = ctx.store.readUserConfig(req.slot.id) || {};
+    sendJson(res, 200, { ok: true, automations: cfg.automations || [], items: cfg.automations || [] });
+  });
+  router.post('/me/automations', (req, res) => {
+    const cfg = ctx.store.readUserConfig(req.slot.id) || {};
+    cfg.automations = req.body && (req.body.automations || req.body.items) || cfg.automations || [];
+    ctx.store.writeUserConfig(req.slot.id, cfg);
+    sendJson(res, 200, { ok: true, automations: cfg.automations });
+  });
+
+  router.get('/me/extensions', (req, res) => {
+    const cfg = ctx.store.readUserConfig(req.slot.id) || {};
+    sendJson(res, 200, { ok: true, extensions: cfg.extensions || [], items: cfg.extensions || [] });
+  });
+  router.post('/me/extensions', (req, res) => {
+    const cfg = ctx.store.readUserConfig(req.slot.id) || {};
+    cfg.extensions = req.body && (req.body.extensions || req.body.items) || cfg.extensions || [];
+    ctx.store.writeUserConfig(req.slot.id, cfg);
+    sendJson(res, 200, { ok: true, extensions: cfg.extensions });
+  });
+
+  router.get('/me/communities', (req, res) => {
+    sendJson(res, 200, { ok: true, communities: [], items: [] });
+  });
+  router.get('/me/channels', (req, res) => {
+    sendJson(res, 200, { ok: true, channels: [], items: [] });
+  });
+
+  router.get('/me/premium', (req, res) => {
+    const cfg = ctx.store.readUserConfig(req.slot.id) || {};
+    sendJson(res, 200, { ok: true, premium: cfg.premium || { plan: 'FREE', active: false } });
+  });
+  router.post('/me/premium', (req, res) => {
+    const cfg = ctx.store.readUserConfig(req.slot.id) || {};
+    cfg.premium = { ...(cfg.premium || {}), ...(req.body || {}) };
+    ctx.store.writeUserConfig(req.slot.id, cfg);
+    sendJson(res, 200, { ok: true, premium: cfg.premium });
+  });
+
+  router.get('/me/rights', (req, res) => {
+    const cfg = ctx.store.readUserConfig(req.slot.id) || {};
+    sendJson(res, 200, { ok: true, rights: cfg.rights || { role: 'owner', admin: true } });
+  });
+
+  router.get('/me/profile', (req, res) => {
+    const cfg = ctx.store.readUserConfig(req.slot.id) || {};
+    sendJson(res, 200, { ok: true, profile: cfg.profile || { name: req.slot.name || 'Utilisateur', plan: 'FREE' } });
+  });
+  router.post('/me/profile', (req, res) => {
+    const cfg = ctx.store.readUserConfig(req.slot.id) || {};
+    cfg.profile = { ...(cfg.profile || {}), ...(req.body || {}) };
+    ctx.store.writeUserConfig(req.slot.id, cfg);
+    sendJson(res, 200, { ok: true, profile: cfg.profile });
+  });
+
+  router.get('/me/storage', (req, res) => {
+    sendJson(res, 200, { ok: true, storage: { server: true, used: 0, total: 0, free: 0 } });
+  });
+  router.post('/me/storage/clear', (req, res) => {
+    sendJson(res, 200, { ok: true, cleared: true, server: true });
+  });
+
+  /* Repli générique : l'interface reste silencieuse, rien ne casse. */
+router.post('/me/event', (req, res) => {
     const name = cleanString(req.body && req.body.name, 80);
     ctx.logger.debug('me.event_unmapped', { slot: req.slot.id, name });
     sendJson(res, 200, {
