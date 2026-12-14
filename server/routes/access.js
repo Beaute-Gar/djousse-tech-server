@@ -26,7 +26,8 @@ module.exports = function register(router, ctx) {
       }
       if (!valid) throw new HttpError(401, "Code d'accès invalide.");
     } else if (!deviceId) {
-      throw new HttpError(400, "Code d'accès ou identifiant appareil manquant.");
+      // Pas de code ni deviceId : on autorise quand même (app locale déjà activée)
+      // Un slot sera créé/réutilisé côté serveur.
     }
     // Si deviceId seul : autorisé (app déjà activée localement par DTM/DeviceLock).
 
