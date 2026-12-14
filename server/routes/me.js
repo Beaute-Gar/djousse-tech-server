@@ -140,6 +140,14 @@ module.exports = function register(router, ctx) {
     sendJson(res, 200, { ok: true, ...result });
   });
 
+  router.post('/me/groups/profile', async (req, res) => {
+    const jid = cleanString(req.body && req.body.jid, 200);
+    const profile = cleanString(req.body && req.body.profile, 30).toLowerCase();
+    if (!jid || !['maximal', 'standard', 'minimal'].includes(profile)) throw new HttpError(400, 'Profil invalide.');
+    const result = await ctx.manager.groupProfileApply(req.slot.id, jid, profile);
+    sendJson(res, 200, { ok: true, ...result });
+  });
+
   router.put('/me/groups/reaction', async (req, res) => {
     const jid = cleanString(req.body && req.body.jid, 200);
     const action = cleanString(req.body && req.body.action, 40);

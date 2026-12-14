@@ -295,6 +295,10 @@ class SessionManager {
     return this.request(slotId, 'setprotection', { jid, key, enabled: Boolean(enabled) }, 15000);
   }
 
+  async groupProfileApply(slotId, jid, profile) {
+    return this.request(slotId, 'groupprofile', { jid, profile }, 15000);
+  }
+
   async setReaction(slotId, jid, action, enabled) {
     return this.request(slotId, 'setreaction', { jid, action, enabled: Boolean(enabled) }, 15000);
   }

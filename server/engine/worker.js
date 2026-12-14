@@ -409,6 +409,23 @@ async function setWarnLimit(payload) {
   return { ok: true, jid, limit };
 }
 
+async function groupProfileApply(payload) {
+  const jid = String((payload && payload.jid) || '').trim();
+  const profile = String((payload && payload.profile) || '').trim().toLowerCase();
+  const PROTECTION_CATALOG = ['antilink','antispam','antiflood','antimedia','antisticker','antivoice','antitag','antivirtex','antibadword','antipoll','anticontact','antiforward','antistatus','antibot','antidocument','antilive','antidelete'];
+  const MAXIMAL_KEYS = ['antilink','antispam','antiflood','antivirtex','antibadword','antitag','antiforward','antibot'];
+  const STANDARD_KEYS = ['antilink','antispam','antiflood','antivirtex'];
+  if (!jid || !['maximal','standard','minimal'].includes(profile)) throw new Error('Paramètres ou profil invalide.');
+  const db = engineDb();
+  const targetKeys = profile === 'maximal' ? MAXIMAL_KEYS : (profile === 'standard' ? STANDARD_KEYS : []);
+  const next = {};
+  PROTECTION_CATALOG.forEach((key) => { next[key] = targetKeys.includes(key); });
+  db.setSetting(`protection_${jid}`, next);
+  db.setSetting(`welcome_${jid}`, true);
+  db.setSetting(`goodbye_${jid}`, true);
+  return { ok: true, jid, profile };
+}
+
 async function blacklistAction(payload) {
   const jid = String((payload && payload.jid) || '').trim();
   const value = String((payload && (payload.value || payload.number)) || '').trim();
@@ -458,6 +475,9 @@ async function handle(type, payload) {
   }
   if (type === 'setprotection') {
     return setProtection(payload || {});
+  }
+  if (type === 'groupprofile') {
+    return groupProfileApply(payload || {});
   }
   if (type === 'setreaction') {
     return setReaction(payload || {});
