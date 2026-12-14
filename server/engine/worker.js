@@ -494,6 +494,90 @@ async function handle(type, payload) {
   if (type === 'groupblacklist') {
     return blacklistAction(payload || {});
   }
+  if (type === 'automation_setting') {
+    const key = String((payload && payload.key) || '').trim();
+    const enabled = Boolean(payload && payload.enabled);
+    const db = engineDb();
+    if (!key) throw new Error('Paramètre invalide.');
+    // autostatus special
+    if (key === 'autostatus_view' || key === 'autostatus_react') {
+      const as = (db.data.settings.autostatus && typeof db.data.settings.autostatus === 'object') ? db.data.settings.autostatus : (db.data.settings.autostatus = {});
+      if (key === 'autostatus_view') as.view = enabled; else as.react = enabled;
+      db.save();
+      return { ok:true, key, enabled };
+    }
+    const map = { autoread:'autoread', autotyping:'autotyping', autorecording:'autorecording', anticall:'anticall', antidelete:'antidelete', autoreact:'autoreact' };
+    const dbKey = map[key] || key;
+    db.setSetting(dbKey, enabled);
+    return { ok:true, key, enabled };
+  }
+  if (type === 'automation_action') {
+    const t = String((payload && payload.type) || '').trim();
+    const db = engineDb();
+    if (t === 'status_reaction') {
+      const as = (db.data.settings.autostatus && typeof db.data.settings.autostatus === 'object') ? db.data.settings.autostatus : (db.data.settings.autostatus = {});
+      as.reaction = String((payload && payload.value) || 'random').trim() || 'random';
+      db.save();
+      return { ok:true };
+    }
+    if (t === 'modenuit_toggle') {
+      try {
+        const mn = engineModule('src/groupe/modenuit');
+        if (mn && mn._cfgs && mn._save) {
+          const jid = String((payload && payload.jid)||'').trim();
+          const cfgs = mn._cfgs() || {};
+          const c = cfgs[jid] || (cfgs[jid] = {});
+          c.enabled = Boolean(payload && payload.enabled);
+          mn._save(cfgs);
+          return { ok:true };
+        }
+      } catch {}
+      return { ok:false, error:'Mode nuit indisponible sur le serveur.' };
+    }
+    return { ok:false, error:'Action non supportée sur le serveur.' };
+  }
+  if (type === 'automations') {
+    const db = engineDb();
+    const cfg = (db && db.data && db.data.settings) ? db.data.settings : {};
+    const as = (cfg.autostatus && typeof cfg.autostatus === 'object') ? cfg.autostatus : {};
+    const settingsCatalog = [
+      { key:'autoread', label:'Lecture automatique', desc:'Marque les messages comme lus automatiquement.', db:'autoread' },
+      { key:'autotyping', label:'Indicateur de saisie', desc:'Affiche "en train d\'écrire" pendant le traitement.', db:'autotyping' },
+      { key:'autorecording', label:'Indicateur audio', desc:'Affiche "enregistrement audio".', db:'autorecording' },
+      { key:'anticall', label:'Anti-appel', desc:'Rejette automatiquement les appels entrants.', db:'anticall' },
+      { key:'antidelete', label:'Anti-suppression (privé)', desc:'Restaure les messages supprimés en privé.', db:'antidelete' },
+      { key:'autoreact', label:'Réaction aux commandes', desc:'Ajoute une réaction automatique aux commandes.', db:'autoreact' },
+    ];
+    const settings = settingsCatalog.map((item) => ({ key:item.key, label:item.label, desc:item.desc, group:'general', enabled: cfg[item.db] === true }));
+    settings.unshift({ key:'autostatus_view', label:'Voir les statuts automatiquement', desc:'Ouvre les statuts WhatsApp automatiquement.', group:'status', enabled: as.view !== false });
+    settings.unshift({ key:'autostatus_react', label:'Réagir aux statuts', desc:'Réagit automatiquement aux statuts.', group:'status', enabled: as.react !== false });
+    // mode/prefix
+    let mode = 'public';
+    try { const sm = engineModule('src/lib/session-mode'); if (sm && sm.getMode) mode = sm.getMode('default') || mode; } catch {}
+    const prefix = (cfg.prefix != null ? String(cfg.prefix) : '.');
+    // night schedules
+    let nightSchedules = [];
+    try {
+      const mn = engineModule('src/groupe/modenuit');
+      const cfgs = mn && mn._cfgs ? (mn._cfgs() || {}) : {};
+      const groups = (engineModule('src/lib/group-allowlist')?.getGroups?.('default')) || [];
+      const fmtHM = (mins) => String(Math.floor(mins/60)).padStart(2,'0') + ':' + String(mins%60).padStart(2,'0');
+      nightSchedules = Object.keys(cfgs).map((jid) => {
+        const c = cfgs[jid] || {};
+        const g = groups.find((x)=>x.jid===jid);
+        return { jid, subject: (g&&g.subject)||jid, enabled: !!c.enabled, start: fmtHM(Number(c.start||0)), end: fmtHM(Number(c.end||0)), tz: c.tz || 'Africa/Douala' };
+      });
+    } catch {}
+    // group counts
+    let totalGroups = 0, groupWelcomeCount = 0, groupGoodbyeCount = 0;
+    try {
+      const groups = (engineModule('src/lib/group-allowlist')?.getGroups?.('default')) || [];
+      totalGroups = groups.length;
+      groupWelcomeCount = groups.filter((g)=> (cfg[`welcome_${g.jid}`] !== false)).length;
+      groupGoodbyeCount = groups.filter((g)=> (cfg[`goodbye_${g.jid}`] !== false)).length;
+    } catch {}
+    return { mode, prefix, settings, statusReaction: as.reaction || 'random', nightSchedules, groupWelcomeCount, groupGoodbyeCount, totalGroups };
+  }
   if (type === 'modules') {
     try {
       const handler = engineModule('src/handlers/command-handler');

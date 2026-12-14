@@ -204,15 +204,37 @@ module.exports = function register(router, ctx) {
     sendJson(res, 200, { ok: true, modules: [], categories: [], commandsTotal: status.commandsTotal || 0 });
   });
 
-  router.get('/me/automations', (req, res) => {
+  router.get('/me/automations', async (req, res) => {
+    try {
+      const result = await ctx.manager.request(req.slot.id, 'automations', {}, 15000).catch(() => null);
+      if (result && (result.settings || result.mode)) return sendJson(res, 200, { ok: true, ...result });
+    } catch {}
     const cfg = ctx.store.readUserConfig(req.slot.id) || {};
-    sendJson(res, 200, { ok: true, automations: cfg.automations || [], items: cfg.automations || [] });
+    sendJson(res, 200, { ok: true, mode: 'public', prefix: '.', settings: [], statusReaction: 'random', nightSchedules: [], groupWelcomeCount: 0, groupGoodbyeCount: 0, totalGroups: 0, automations: cfg.automations || [] });
   });
   router.post('/me/automations', (req, res) => {
     const cfg = ctx.store.readUserConfig(req.slot.id) || {};
     cfg.automations = req.body && (req.body.automations || req.body.items) || cfg.automations || [];
     ctx.store.writeUserConfig(req.slot.id, cfg);
     sendJson(res, 200, { ok: true, automations: cfg.automations });
+  });
+
+  router.post('/me/automations/setting', async (req, res) => {
+    const key = cleanString(req.body && req.body.key, 80);
+    if (!key) throw new HttpError(400, 'Paramètre invalide.');
+    const result = await ctx.manager.request(req.slot.id, 'automation_setting', { key, enabled: Boolean(req.body && req.body.enabled) }, 15000).catch(() => null);
+    if (result) return sendJson(res, 200, { ok: true, ...result });
+    // fallback: store in config
+    const cfg = ctx.store.readUserConfig(req.slot.id) || {};
+    cfg.settings = cfg.settings || {}; cfg.settings[key] = Boolean(req.body && req.body.enabled);
+    ctx.store.writeUserConfig(req.slot.id, cfg);
+    sendJson(res, 200, { ok: true, key, enabled: Boolean(req.body && req.body.enabled) });
+  });
+
+  router.post('/me/automations/action', async (req, res) => {
+    const result = await ctx.manager.request(req.slot.id, 'automation_action', req.body || {}, 15000).catch(() => null);
+    if (result) return sendJson(res, 200, { ok: true, ...result });
+    sendJson(res, 200, { ok: false, error: 'Action non disponible sur le serveur.' });
   });
 
   router.get('/me/extensions', (req, res) => {
