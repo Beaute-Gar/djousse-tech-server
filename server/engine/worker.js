@@ -196,6 +196,17 @@ function activeSocket(number) {
   return sockets.get(number) || null;
 }
 
+function pickSocket() {
+  const sockets = globalThis.__DJOUSSE_ACTIVE_SOCKETS__ || new Map();
+  for (const [, sock] of sockets) {
+    if (sock && sock.user) return sock;
+  }
+  for (const [, sock] of sockets) {
+    if (sock) return sock;
+  }
+  return null;
+}
+
 function allowlist() {
   return engineModule('src/lib/group-allowlist');
 }
@@ -577,6 +588,110 @@ async function handle(type, payload) {
       groupGoodbyeCount = groups.filter((g)=> (cfg[`goodbye_${g.jid}`] !== false)).length;
     } catch {}
     return { mode, prefix, settings, statusReaction: as.reaction || 'random', nightSchedules, groupWelcomeCount, groupGoodbyeCount, totalGroups };
+  }
+  if (type === 'channels') {
+    try {
+      const sock = pickSocket();
+      if (!sock || typeof sock.newsletterFetchSubscribed !== 'function') return { channels: [], items: [] };
+      const res = await sock.newsletterFetchSubscribed();
+      const list = Array.isArray(res) ? res : (res && (res.newsletters || res.channels || res.subscribed)) || [];
+      const channels = (Array.isArray(list)?list:[]).map((c) => ({
+        jid: c.id || c.jid || c.newsletter_id || '',
+        name: c.name || c.thread_metadata?.name?.text || c.subject || 'Chaîne',
+        role: c.viewer_metadata?.role || c.role || '',
+        subscribers: c.thread_metadata?.subscribers_count || c.subscribers || 0,
+        picture: c.picture || c.thread_metadata?.picture?.direct_path || null,
+        verified: !!(c.thread_metadata?.verification || c.verified)
+      })).filter((c)=>c.jid);
+      return { channels, items: channels };
+    } catch (e) { return { channels: [], items: [], error: String(e && e.message || e) }; }
+  }
+  if (type === 'communities') {
+    try {
+      const sock = pickSocket();
+      if (!sock) return { communities: [], items: [] };
+      // Best-effort: use groupFetchAllParticipating and filter communities
+      let groups = [];
+      if (typeof sock.groupFetchAllParticipating === 'function') {
+        const all = await sock.groupFetchAllParticipating();
+        groups = Object.values(all || {});
+      }
+      const communities = groups.filter((g)=>g && (g.isCommunity || g.community)).map((g)=>({
+        jid: g.id || g.jid,
+        name: g.subject || 'Communauté',
+        participants: Array.isArray(g.participants) ? g.participants.length : (g.size || 0),
+        picture: null
+      }));
+      return { communities, items: communities };
+    } catch (e) { return { communities: [], items: [], error: String(e && e.message || e) }; }
+  }
+  if (type === 'channel_action') {
+    const sock = pickSocket();
+    const jid = String((payload && payload.jid) || '').trim();
+    const action = String((payload && payload.action) || '').trim();
+    if (!sock) throw new Error('WhatsApp non connecté.');
+    if (!jid) throw new Error('Canal invalide.');
+    try {
+      if (action === 'follow' && typeof sock.newsletterFollow === 'function') await sock.newsletterFollow(jid);
+      else if (action === 'unfollow' && typeof sock.newsletterUnfollow === 'function') await sock.newsletterUnfollow(jid);
+      else if (action === 'mute' && typeof sock.newsletterMute === 'function') await sock.newsletterMute(jid);
+      else if (action === 'unmute' && typeof sock.newsletterUnmute === 'function') await sock.newsletterUnmute(jid);
+      else throw new Error('Action canal non supportée.');
+      return { ok: true, jid, action };
+    } catch (e) { return { ok: false, jid, action, error: String(e && e.message || e) }; }
+  }
+  if (type === 'command_exec') {
+    const startedAt = Date.now();
+    const rawInput = String((payload && payload.command) || '').trim();
+    const cleanName = rawInput.replace(/^[.!#]+/, '').toLowerCase();
+    const argsString = String((payload && payload.args) || '').trim();
+    let jid = String((payload && payload.jid) || '').trim();
+    const BLOCKED = new Set(['eval','exec','shell','shutdown','stop']);
+    if (!cleanName) return { ok:false, error:'Nom de commande manquant.', durationMs:0 };
+    if (BLOCKED.has(cleanName)) return { ok:false, command:cleanName, error:'Commande bloquée depuis le terminal.', durationMs:Date.now()-startedAt };
+    const handler = engineModule('src/handlers/command-handler');
+    if (!handler || !handler.find) return { ok:false, command:cleanName, error:'Registre de commandes non chargé.', durationMs:Date.now()-startedAt };
+    const cmd = handler.find(cleanName);
+    if (!cmd || typeof cmd.execute !== 'function') return { ok:false, command:cleanName, error:'Commande introuvable : .'+cleanName, durationMs:Date.now()-startedAt };
+    const sock = pickSocket();
+    if (!sock) return { ok:false, command:cmd.name, error:'WhatsApp non connecté.', durationMs:Date.now()-startedAt };
+    const sid = String((payload && payload.sessionId) || '').replace(/\D/g,'') || (sock.user && sock.user.id ? String(sock.user.id).split(':')[0].split('@')[0] : '');
+    const botJid = (sock.user && sock.user.id) || (sid ? (sid + '@s.whatsapp.net') : '');
+    if (!jid) jid = botJid;
+    const isGroup = jid.endsWith('@g.us');
+    if ((cmd.groupOnly || cmd.category === 'groupe' || cmd.category === 'protection') && !isGroup) {
+      return { ok:false, command:cmd.name, error:'Cette commande nécessite un groupe cible.', durationMs:Date.now()-startedAt };
+    }
+    const args = argsString ? argsString.split(/\s+/) : [];
+    const captured = [];
+    const wrappedSock = Object.create(sock);
+    wrappedSock.sendMessage = async function(targetJid, content, opts) {
+      try {
+        let text = '';
+        if (typeof content === 'string') text = content;
+        else if (content && typeof content === 'object') {
+          text = content.text || content.caption || content.extendedText?.text || '';
+          if (!text && content.image) text = '[image] ' + (content.caption || '');
+          if (!text && content.video) text = '[video] ' + (content.caption || '');
+          if (!text && content.audio) text = '[audio]';
+          if (!text && content.document) text = '[document] ' + (content.fileName || '');
+          if (!text && content.sticker) text = '[sticker]';
+          if (!text) text = '[' + Object.keys(content).join(',') + ']';
+        }
+        captured.push({ jid: targetJid, text: String(text || '').slice(0, 4000) });
+      } catch {}
+      // In server mode we still send real message (not dry run by default)
+      if (payload && payload.dryRun) return { key: { id: 'dryrun' } };
+      return await sock.sendMessage(targetJid, content, opts);
+    };
+    const msg = { key: { remoteJid: jid, fromMe: true, id: 'srv-' + Date.now() }, message: { conversation: '.' + cleanName + (argsString ? (' ' + argsString) : '') }, pushName: 'Serveur' };
+    try {
+            const botConfig = engineModule('src/config/config') || require('../config');
+      await cmd.execute({ sock: wrappedSock, msg, args, isGroup, sender: botJid, senderNumber: sid, from: jid, config: botConfig });
+      return { ok:true, command:cmd.name, output: captured, durationMs: Date.now()-startedAt };
+    } catch (e) {
+      return { ok:false, command:cmd.name, error:String(e && e.message || e), output: captured, durationMs: Date.now()-startedAt };
+    }
   }
   if (type === 'modules') {
     try {

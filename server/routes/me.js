@@ -248,11 +248,27 @@ module.exports = function register(router, ctx) {
     sendJson(res, 200, { ok: true, extensions: cfg.extensions });
   });
 
-  router.get('/me/communities', (req, res) => {
+  router.get('/me/communities', async (req, res) => {
+    try {
+      const result = await ctx.manager.request(req.slot.id, 'communities', {}, 20000).catch(() => null);
+      if (result) return sendJson(res, 200, { ok: true, ...result });
+    } catch {}
     sendJson(res, 200, { ok: true, communities: [], items: [] });
   });
-  router.get('/me/channels', (req, res) => {
+  router.get('/me/channels', async (req, res) => {
+    try {
+      const result = await ctx.manager.request(req.slot.id, 'channels', {}, 20000).catch(() => null);
+      if (result) return sendJson(res, 200, { ok: true, ...result });
+    } catch {}
     sendJson(res, 200, { ok: true, channels: [], items: [] });
+  });
+  router.post('/me/channels/action', async (req, res) => {
+    const result = await ctx.manager.request(req.slot.id, 'channel_action', req.body || {}, 20000);
+    sendJson(res, 200, result || { ok: false, error: 'Action impossible.' });
+  });
+  router.post('/me/command/exec', async (req, res) => {
+    const result = await ctx.manager.request(req.slot.id, 'command_exec', req.body || {}, 45000);
+    sendJson(res, 200, result || { ok: false, error: 'Réponse vide.' });
   });
 
   router.get('/me/premium', (req, res) => {
