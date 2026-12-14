@@ -30,12 +30,7 @@ module.exports = function register(router, ctx) {
     }
     // Si deviceId seul : autorisé (app déjà activée localement par DTM/DeviceLock).
 
-    const active = ctx.store.activeSlots();
-    const existing = deviceId ? ctx.store.findSlotByDeviceId(deviceId) : null;
-    if (!existing && active.length >= ctx.config.maxSlots) {
-      throw new HttpError(403, `Nombre maximal d'emplacements atteint (${ctx.config.maxSlots}).`);
-    }
-
+    // createSlot() est idempotent sur deviceId (réactivation même appareil)
     const { slot, token } = ctx.store.createSlot({ name: deviceName || 'Appareil', deviceId });
     ctx.logger.info('access.activated', { slot: slot.id, origin: req.origin || '-', mode: code ? 'code' : 'device' });
 
