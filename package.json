@@ -20,9 +20,7 @@
     "qrcode-reader": "^1.0.4",
     "uuid": "^11.0.5",
     "btch-downloader": "6.4.0",
-    "yt-search": "^2.13.1",
-    "baileys": "latest",
-    "@adiwajshing/baileys": "latest"
+    "yt-search": "^2.13.1"
   },
   "engines": {
     "node": ">=18"
