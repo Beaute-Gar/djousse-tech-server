@@ -67,10 +67,11 @@ function state() {
     });
   }
   sessions.sort((a, b) => a.number.localeCompare(b.number));
-  const connected = sessions.some((item) => item.connected || item.open);
+  const connected = sessions.some((item) => item.connected);
+  const connecting = !connected && sessions.some((item) => item.open || !item.connected);
   let whatsapp = 'disconnected';
   if (connected) whatsapp = 'connected';
-  else if (sessions.length) whatsapp = 'connecting';
+  else if (connecting || sessions.length) whatsapp = 'connecting';
 
   let commandsTotal = null;
   let groupsSummary = { total: 0, authorized: 0, ignored: 0 };
