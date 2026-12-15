@@ -112,6 +112,64 @@ function pickSessionBrowser(authState) {
   return linked ? Browsers.android('Chrome') : Browsers.ubuntu('Chrome');
 }
 
+/* ─────────────── MESSAGE DE BIENVENUE (NOUVEL APPAIRAGE) ───────────────
+ * Envoye une seule fois, au proprietaire du compte, quand un numero vient
+ * d'etre appaire. Le marqueur est ecrit sur disque car WhatsApp impose une
+ * reconnexion (515) entre le pair-success et l'ouverture reelle : le socket
+ * change entre les deux et un simple booleen en memoire serait perdu. */
+const WELCOME_MARKER = '.welcome-pending';
+const WELCOME_MAX_AGE_MS = 30 * 60 * 1000;
+
+function markWelcomePending(sessionName) {
+  try {
+    const dir = path.join(SESSIONS_DIR, sessionName);
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, WELCOME_MARKER), JSON.stringify({ at: Date.now() }), 'utf8');
+  } catch (e) {
+    console.error('[welcome] marqueur non ecrit :', e && e.message);
+  }
+}
+
+async function sendWelcomeOnce(sock, sessionName, myNumber) {
+  const marker = path.join(SESSIONS_DIR, sessionName, WELCOME_MARKER);
+  if (!fs.existsSync(marker)) return;
+
+  let meta = {};
+  try { meta = JSON.parse(fs.readFileSync(marker, 'utf8')) || {}; }
+  catch (e) { meta = {}; }
+
+  // Un appairage abandonne ne doit pas envoyer un message des heures plus
+  // tard : au-dela de 30 minutes, le marqueur est simplement oublie.
+  if (meta.at && Date.now() - meta.at > WELCOME_MAX_AGE_MS) {
+    try { fs.unlinkSync(marker); } catch (e) {}
+    return;
+  }
+
+  const digits = String(myNumber || (sock.user && sock.user.id) || '').replace(/[^\d]/g, '');
+  if (!digits) return;
+
+  let text;
+  try {
+    text = require('./src/lib/welcome').buildWelcomeMessage({ number: digits, prefix: config.prefix });
+  } catch (e) {
+    console.error('[welcome] construction impossible :', e && e.message);
+    return;
+  }
+
+  const jid = `${digits}@s.whatsapp.net`;
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
+    try {
+      await sock.sendMessage(jid, { text });
+      try { fs.unlinkSync(marker); } catch (e) {}
+      console.log(`[${sessionName}] Message de bienvenue envoye a ${digits}.`);
+      return;
+    } catch (e) {
+      console.error(`[welcome] envoi echoue (${attempt}/3) :`, e && e.message);
+      await new Promise((resolve) => setTimeout(resolve, 2000 * attempt));
+    }
+  }
+}
+
 async function startSession(sessionName) {
   const existing = activeSockets.get(sessionName);
   if (existing) return existing;
@@ -208,6 +266,12 @@ async function startSession(sessionName) {
 
   sock.ev.on('connection.update', async (update) => {
     const { connection, lastDisconnect } = update;
+
+    // Nouvel appairage (pair-success) : on retient qu'un message de
+    // bienvenue doit partir des que la session sera ouverte.
+    if (update && update.isNewLogin) {
+      markWelcomePending(sessionName);
+    }
 
     if (connection === 'close') {
       const isStoppedByUser = !!sock.__stoppedByUser;
@@ -321,6 +385,11 @@ async function startSession(sessionName) {
       addConnectedOwner(myNumber);
       addConnectedOwner(sessionName);
       console.log(`[${sessionName}] Connecte : ${myNumber}`);
+
+      // Message de bienvenue : uniquement juste apres un nouvel appairage.
+      setTimeout(() => {
+        sendWelcomeOnce(sock, sessionName, myNumber).catch(() => {});
+      }, 2500);
 
       // Sauvegarde chiffrée automatique à la connexion
       Promise.resolve(backupAll({
