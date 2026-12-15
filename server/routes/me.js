@@ -31,7 +31,8 @@ module.exports = function register(router, ctx) {
       groups: status.groups,
       node: process.version,
       engine: status.engine,
-      slots: ctx.store.activeSlots().length
+      slots: ctx.store.activeSlots().length,
+      botMode: status.botMode || 'public'
     });
   });
 
@@ -44,12 +45,22 @@ module.exports = function register(router, ctx) {
     sendJson(res, 200, { ok: true, config: ctx.store.readUserConfig(req.slot.id) });
   });
 
-  router.put('/me/config', (req, res) => {
+  router.put('/me/config', async (req, res) => {
     const patch = req.body && req.body.config ? req.body.config : req.body;
     if (!patch || typeof patch !== 'object' || Array.isArray(patch)) {
       throw new HttpError(400, 'Configuration invalide.');
     }
     const config = ctx.store.writeUserConfig(req.slot.id, patch);
+    // appliquer au moteur (mode/prefix) si possible
+    try {
+      if (patch.botMode || patch.mode) {
+        const mode = String(patch.botMode || patch.mode).toLowerCase() === 'self' ? 'self' : 'public';
+        await ctx.manager.request(req.slot.id, 'setmode', { mode }, 10000).catch(() => null);
+      }
+      if (typeof patch.prefix === 'string' && patch.prefix.trim()) {
+        await ctx.manager.request(req.slot.id, 'setprefix', { prefix: patch.prefix.trim() }, 10000).catch(() => null);
+      }
+    } catch {}
     ctx.logger.info('me.config_updated', { slot: req.slot.id, keys: Object.keys(patch).length });
     sendJson(res, 200, { ok: true, config });
   });

@@ -86,7 +86,12 @@ function state() {
     if (number) groupsSummary = engineModule('src/lib/group-allowlist').summary(number);
   } catch { /* allowlist indisponible */ }
 
-  return { whatsapp, sessions, commandsTotal, groups: groupsSummary };
+  let botMode = 'public';
+  try {
+    const sm = engineModule('src/lib/session-mode');
+    if (sm && sm.getMode) botMode = sm.getMode('default') || botMode;
+  } catch {}
+  return { whatsapp, sessions, commandsTotal, groups: groupsSummary, botMode };
 }
 
 function diskSessions() {
@@ -504,6 +509,26 @@ async function handle(type, payload) {
   }
   if (type === 'groupblacklist') {
     return blacklistAction(payload || {});
+  }
+  if (type === 'setmode') {
+    const mode = String((payload && payload.mode) || 'public').toLowerCase() === 'self' ? 'self' : 'public';
+    try {
+      const sm = engineModule('src/lib/session-mode');
+      if (sm && sm.setMode) sm.setMode('default', mode);
+      else if (sm && sm.set) sm.set('default', mode);
+      else {
+        const db = engineDb(); db.setSetting('botMode_default', mode); db.setSetting('botMode', mode);
+      }
+    } catch {
+      const db = engineDb(); db.setSetting('botMode_default', mode); db.setSetting('botMode', mode);
+    }
+    return { ok:true, mode };
+  }
+  if (type === 'setprefix') {
+    const prefix = String((payload && payload.prefix) || '.').trim() || '.';
+    const db = engineDb();
+    db.setSetting('prefix', prefix);
+    return { ok:true, prefix };
   }
   if (type === 'automation_setting') {
     const key = String((payload && payload.key) || '').trim();
