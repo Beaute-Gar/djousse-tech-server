@@ -699,20 +699,31 @@ async function handle(type, payload) {
           if (!text && content.image) text = '[image] ' + (content.caption || '');
           if (!text && content.video) text = '[video] ' + (content.caption || '');
           if (!text && content.audio) text = '[audio]';
-          if (!text && content.document) text = '[document] ' + (content.fileName || '');
+          if (!text && content.document) text = '[document] ' + (content.fileName || content.mimetype || '');
           if (!text && content.sticker) text = '[sticker]';
           if (!text) text = '[' + Object.keys(content).join(',') + ']';
         }
         captured.push({ jid: targetJid, text: String(text || '').slice(0, 4000) });
       } catch {}
-      // In server mode we still send real message (not dry run by default)
       if (payload && payload.dryRun) return { key: { id: 'dryrun' } };
       return await sock.sendMessage(targetJid, content, opts);
     };
-    const msg = { key: { remoteJid: jid, fromMe: true, id: 'srv-' + Date.now() }, message: { conversation: '.' + cleanName + (argsString ? (' ' + argsString) : '') }, pushName: 'Serveur' };
+    const msg = { key: { remoteJid: jid, fromMe: true, id: 'srv-' + Date.now(), participant: botJid }, message: { extendedTextMessage: { text: '.' + cleanName + (argsString ? (' ' + argsString) : '') } }, pushName: 'Serveur', messageTimestamp: Math.floor(Date.now()/1000) };
+    const sender = { jid: botJid, number: sid, chatJid: jid, isGroup, isOwner: true, isSessionOwner: true };
+    const meta = { isGroup, isOwner: true, isSessionOwner: true, sender: botJid, senderNumber: sid, from: jid, chatJid: jid };
+    const reply = async (text) => { captured.push({ jid, text: String(text||'').slice(0,4000) }); if (!(payload && payload.dryRun)) return wrappedSock.sendMessage(jid, { text: String(text||'') }, { quoted: msg }); };
+    const ctx = { sender, msg, reply, meta, isAdmin: true, isBotAdmin: true, isOwner: true, isSessionOwner: true, sessionId: sid || 'default', mode: 'public', from: jid, args, text: argsString, body: '.' + cleanName + (argsString ? (' ' + argsString) : ''), command: cleanName, prefix: '.' };
     try {
-            const botConfig = engineModule('src/config/config') || require('../config');
-      await cmd.execute({ sock: wrappedSock, msg, args, isGroup, sender: botJid, senderNumber: sid, from: jid, config: botConfig });
+      // prefer real handler signature: execute(sock, msg, from, args, ctx)
+      let res;
+      try {
+        res = cmd.execute(wrappedSock, msg, jid, args, ctx);
+      } catch (e1) {
+        // fallback older signature
+        const botConfig = engineModule('src/config/config') || require('../config');
+        res = cmd.execute({ sock: wrappedSock, msg, args, isGroup, sender: botJid, senderNumber: sid, from: jid, config: botConfig, reply, text: argsString });
+      }
+      if (res && typeof res.then === 'function') await res;
       return { ok:true, command:cmd.name, output: captured, durationMs: Date.now()-startedAt };
     } catch (e) {
       return { ok:false, command:cmd.name, error:String(e && e.message || e), output: captured, durationMs: Date.now()-startedAt };
