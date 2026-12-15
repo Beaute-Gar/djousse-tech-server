@@ -233,6 +233,7 @@ class SessionManager {
       disk: cached.disk || this.diskSessions(slotId),
       commandsTotal: cached.commandsTotal != null ? cached.commandsTotal : null,
       groups: cached.groups || { total: 0, authorized: 0, ignored: 0 },
+      botMode: cached.botMode || 'public',
       engine: {
         running: true,
         ready: instance.ready,

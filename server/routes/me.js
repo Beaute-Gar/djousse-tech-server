@@ -60,6 +60,7 @@ module.exports = function register(router, ctx) {
       if (typeof patch.prefix === 'string' && patch.prefix.trim()) {
         await ctx.manager.request(req.slot.id, 'setprefix', { prefix: patch.prefix.trim() }, 10000).catch(() => null);
       }
+      ctx.manager.refresh(req.slot.id).catch(() => {});
     } catch {}
     ctx.logger.info('me.config_updated', { slot: req.slot.id, keys: Object.keys(patch).length });
     sendJson(res, 200, { ok: true, config });
