@@ -1,0 +1,15 @@
+{
+  "app": "DJOUSSE-TECH-MD",
+  "baseVersion": "5.5.69",
+  "otaVersion": "5.5.69-ota3",
+  "patchUrl": "https://github.com/Beaute-Gar/DJOUSSE-TECH-APK-Releases/releases/download/ota-5.5.69-ota3/DJOUSSE-TECH-OTA-5.5.69-ota3.zip",
+  "patchSha256": "8599cb9e498208669b912a9c27e1d003add8066a383d7d0c76ebbd86e1e06041",
+  "size": 18520,
+  "files": {
+    ".env.gratuit.example": "83b1a63212a32f794b962bbe21711915e0a51c5ad9ffe9e3c4c60034e4e89347",
+    "src/handlers/handler.js": "8fc9bd1bbbdc5497c12e4e4d2e278c298a88aded50b81a159ab834cfcd0bcdf4",
+    "src/lib/agent-autonomous.js": "6967381f30a7004be28856c7740cc25da20dd8e8a2d54c4342802e44b6ba41e1",
+    "src/lib/ai-text-gratuit.js": "357440af2b9e77edaaa7e6d85e485b46d55b45cfdd1af7bd6e66cde1a3f656e1",
+    "src/lib/natural-reply.js": "21155acc1d102ee559b18b9a20a8a30353ca5fdd14855b4a7c113e552b14aa81"
+  }
+}
